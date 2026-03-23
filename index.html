@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>mi juego</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#222; font-family:Arial, sans-serif; overflow:hidden; touch-action:none; }
+
+#pantalla-inicio {
+  position:fixed; inset:0;
+  background:#1a1a1a;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  z-index:9999; cursor:pointer; gap:20px;
+}
+#pantalla-inicio h1 { font-size:32px; color:white; }
+#pantalla-inicio .banana-img { font-size:80px; }
+#pantalla-inicio p { color:#aaa; font-size:14px; }
+#pantalla-inicio button {
+  background:#4caf50; color:white; border:none;
+  padding:14px 40px; font-size:18px; border-radius:6px;
+  cursor:pointer;
+}
+#pantalla-inicio .creditos { position:absolute; bottom:16px; color:#555; font-size:11px; }
+
+#juego { display:none; position:fixed; inset:0; }
+
+canvas#matrix { position:fixed; inset:0; z-index:0; opacity:0.15; }
+
+.popup {
+  position:fixed; background:#c0c0c0;
+  border:2px solid #fff; border-right-color:#808080; border-bottom-color:#808080;
+  box-shadow:2px 2px 0 #000; z-index:100;
+  min-width:260px; max-width:320px;
+  animation:aparecer 0.15s ease; user-select:none;
+}
+@keyframes aparecer {
+  from { transform:scale(0.3); opacity:0; }
+  to { transform:scale(1); opacity:1; }
+}
+.popup-titlebar {
+  background:linear-gradient(to right,#000080,#1084d0);
+  color:white; padding:3px 6px;
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:11px; font-weight:bold; cursor:move;
+}
+.popup-titlebar .btns { display:flex; gap:2px; }
+.popup-titlebar button {
+  width:16px; height:14px; font-size:9px;
+  border:1px solid #fff; border-right-color:#808080; border-bottom-color:#808080;
+  background:#c0c0c0; color:black; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; font-weight:bold;
+}
+.popup-body {
+  padding:10px; display:flex; flex-direction:column;
+  align-items:center; gap:6px; text-align:center;
+}
+.popup-icon { font-size:30px; }
+.popup-title { font-size:12px; font-weight:bold; color:#cc0000; text-transform:uppercase; }
+.popup-text { font-size:10px; color:#000; line-height:1.4; white-space:pre-line; }
+.popup-progress { width:100%; height:14px; background:#fff; border:1px inset #808080; overflow:hidden; }
+.popup-progress-bar {
+  height:100%;
+  background:linear-gradient(to right,#000080,#0000ff);
+  animation:cargar 2s linear infinite;
+}
+@keyframes cargar { from{width:0%} to{width:100%} }
+.popup-buttons { display:flex; gap:6px; margin-top:4px; }
+.popup-buttons button {
+  padding:3px 14px; font-size:10px;
+  background:#c0c0c0; border:2px solid #fff;
+  border-right-color:#808080; border-bottom-color:#808080;
+  cursor:pointer; font-family:'Courier New',monospace;
+}
+
+.bsod {
+  position:fixed; inset:0; background:#000080; color:white;
+  font-family:'Courier New',monospace;
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  z-index:9999; padding:30px; text-align:center;
+}
+.bsod .sad { font-size:70px; margin-bottom:16px; }
+.bsod h1 { font-size:22px; margin-bottom:16px; }
+.bsod p { font-size:12px; line-height:1.8; max-width:500px; }
+.bsod .ruso { font-size:14px; color:#aad4ff; margin:12px 0; }
+.bsod .porcentaje { font-size:20px; margin-top:20px; }
+
+.alerta-esquina {
+  position:fixed; bottom:8px; right:8px;
+  color:#ff0000; font-size:10px; font-weight:bold;
+  animation:parpadear 0.5s infinite; z-index:200;
+  text-shadow:0 0 6px red;
+}
+@keyframes parpadear { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.contador {
+  position:fixed; top:8px; left:50%; transform:translateX(-50%);
+  background:#cc0000; color:white;
+  padding:3px 14px; font-size:11px; font-weight:bold;
+  z-index:200; border:2px solid #ff0000;
+  box-shadow:0 0 10px red; animation:parpadear 1s infinite;
+}
+
+.banana {
+  position:fixed; font-size:22px;
+  pointer-events:none; z-index:50;
+  animation:volar linear forwards;
+}
+@keyframes volar {
+  0% { transform:rotate(0deg) scale(1); opacity:1; }
+  100% { transform:rotate(720deg) scale(0); opacity:0; }
+}
+</style>
+</head>
+<body>
+
+<audio id="alarma" src="alarma.mp3" loop></audio>
+
+<div id="pantalla-inicio" onclick="iniciarJuego()">
+  <div class="banana-img">🍌</div>
+  <h1>Banana game</h1>
+  <p>esquiva las bananas</p>
+  <button>JUGAR</button>
+  <div class="creditos">hecho por imran</div>
+</div>
+
+<div id="juego">
+  <canvas id="matrix"></canvas>
+  <div class="contador" id="contador">⚠️ ВИРУСОВ ОБНАРУЖЕНО: 0</div>
+  <div class="alerta-esquina">● СИСТЕМА ВЗЛОМАНА</div>
+  <div id="popups-container"></div>
+
+  <div class="bsod" id="bsod">
+    <div class="sad">:(</div>
+    <h1>Ваш телефон столкнулся с проблемой</h1>
+    <div class="ruso">КРИТИЧЕСКАЯ ОШИБКА БЕЗОПАСНОСТИ</div>
+    <p>
+      Обнаружен вирус: ANONYMOUS_MOBILE.APK<br>
+      Ваши данные отправлены на сервер:<br>
+      <b>darkweb.ru/anonymous69</b><br><br>
+      Контакты: ✅ скопированы<br>
+      Фотографии: ✅ скопированы<br>
+      Банковские данные: ✅ скопированы<br><br>
+      Para recuperarlos envía 500€ en Bitcoin:<br>
+      <b style="color:#ffe600">1A2B3C4DARK5WEB6ANON</b>
+    </p>
+    <div class="porcentaje" id="porcentaje">Шифрование: 0%</div>
+  </div>
+</div>
+
+<script>
+// Frases de voz
+const frasesRuso = [
+  { texto: "Мы знаем твоё местоположение", lang: "ru-RU" },
+  { texto: "Вредоносное программное обеспечение установлено", lang: "ru-RU" },
+  { texto: "Все данные скопированы", lang: "ru-RU" },
+  { texto: "Ваш телефон уничтожен", lang: "ru-RU" },
+];
+
+const frasesIngles = [
+  { texto: "you are an idiot", lang: "en-US" },
+  { texto: "hahaha noob", lang: "en-US" },
+  { texto: "your phone is very stupid", lang: "en-US" },
+  { texto: "goodbye your data", lang: "en-US" },
+  { texto: "we know your location idiot", lang: "en-US" },
+  { texto: "malware installed successfully. hahaha", lang: "en-US" },
+];
+
+const todasLasFrases = [...frasesRuso, ...frasesIngles];
+let fraseIndex = 0;
+let hablandoAhora = false;
+
+function hablar(frase) {
+  if (!('speechSynthesis' in window) || hablandoAhora) return;
+  hablandoAhora = true;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(frase.texto);
+  u.lang = frase.lang;
+  u.rate = 0.85;
+  u.volume = 1;
+  u.onend = () => { hablandoAhora = false; };
+  window.speechSynthesis.speak(u);
+}
+
+function siguienteFrase() {
+  hablar(todasLasFrases[fraseIndex % todasLasFrases.length]);
+  fraseIndex++;
+}
+
+function iniciarJuego() {
+  const docEl = document.documentElement;
+  if (docEl.requestFullscreen) docEl.requestFullscreen();
+  else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+  else if (docEl.mozRequestFullScreen) docEl.mozRequestFullScreen();
+
+  document.getElementById('pantalla-inicio').style.display = 'none';
+  document.getElementById('juego').style.display = 'block';
+
+  // Alarma nuclear
+  const alarma = document.getElementById('alarma');
+  alarma.volume = 0.6;
+  alarma.play().catch(() => {});
+
+  iniciarMatrix();
+
+  // Primera frase inmediata
+  setTimeout(() => {
+    hablar({ texto: "Вредоносное программное обеспечение установлено", lang: "ru-RU" });
+    crearPopup(mensajes[0], 40, 80);
+  }, 500);
+  setTimeout(() => crearPopup(mensajes[1], 160, 160), 1200);
+  setTimeout(() => crearPopup(mensajes[2], 30, 280), 2000);
+  setTimeout(() => hablar({ texto: "you are an idiot", lang: "en-US" }), 4000);
+  setTimeout(() => hablar({ texto: "Мы знаем твоё местоположение", lang: "ru-RU" }), 7000);
+  setTimeout(() => hablar({ texto: "hahaha noob", lang: "en-US" }), 10000);
+  setTimeout(() => hablar({ texto: "we know your location idiot", lang: "en-US" }), 13000);
+
+  // Frase cada 6 segundos después
+  setInterval(siguienteFrase, 6000);
+
+  // BSOD a los 20 segundos
+  setTimeout(mostrarBSOD, 20000);
+}
+
+function iniciarMatrix() {
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cols = Math.floor(canvas.width / 14);
+  const drops = Array(cols).fill(1);
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%ВИРУС";
+  setInterval(() => {
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00ff00';
+    ctx.font = '13px Courier New';
+    drops.forEach((y, i) => {
+      const c = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(c, i * 14, y * 14);
+      if (y * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }, 50);
+}
+
+let virusCount = 0;
+let popupCount = 0;
+
+const mensajes = [
+  { titulo:"⚠️ ВИРУС ОБНАРУЖЕН", icono:"💀", texto:"Троян ANONYMOUS.APK\nзаражает ваш телефон.\nПароли копируются...", btn:["Игнорировать","Паника"] },
+  { titulo:"🔴 ВЗЛОМ СИСТЕМЫ", icono:"🚨", texto:"Хакер подключён с:\nIP: 666.66.6.6\nМестоположение: Тёмный интернет", btn:["ОК","ПОМОГИТЕ"] },
+  { titulo:"📁 ФАЙЛЫ УДАЛЕНЫ", icono:"🗑️", texto:"Удалено 1337 файлов.\nФото, видео, контакты.\nВсё отправлено на сервер.", btn:["Нет!","Плакать"] },
+  { titulo:"💳 БАНК ВЗЛОМАН", icono:"💸", texto:"Данные карты украдены.\nБаланс: -999€\nСпасибо за пожертвование 😈", btn:["Невозможно","Звонить в банк"] },
+  { titulo:"🍌 BANANA.EXE", icono:"🍌", texto:"Банановый вирус размножается.\nЦП: 6969%\nОЗУ: 420/4 ГБ", btn:["Закрыть","Больше бананов"] },
+  { titulo:"📡 КАМЕРА ВКЛЮЧЕНА", icono:"👁️", texto:"Камера активирована\nпользователем: anonymous69\nОни смотрят на тебя сейчас 👀", btn:["Закрыть","Помахать рукой"] },
+  { titulo:"☢️ КРИТИЧЕСКАЯ ОШИБКА", icono:"☢️", texto:"Операционная система зашифрована.\nКлюч: 500€ биткоин.", btn:["Заплатить","Убежать"] },
+];
+
+function crearPopup(msg, x, y) {
+  popupCount++;
+  const id = 'popup-' + popupCount;
+  const div = document.createElement('div');
+  div.className = 'popup';
+  div.id = id;
+  div.style.left = Math.min(x, window.innerWidth - 330) + 'px';
+  div.style.top = Math.min(y, window.innerHeight - 200) + 'px';
+  div.innerHTML = `
+    <div class="popup-titlebar">
+      <span>${msg.titulo}</span>
+      <div class="btns">
+        <button onclick="cerrarPopup('${id}')">_</button>
+        <button onclick="cerrarPopup('${id}')">□</button>
+        <button onclick="cerrarPopup('${id}')">✕</button>
+      </div>
+    </div>
+    <div class="popup-body">
+      <div class="popup-icon">${msg.icono}</div>
+      <div class="popup-title">${msg.titulo}</div>
+      <div class="popup-text">${msg.texto}</div>
+      ${Math.random()>0.4?'<div class="popup-progress"><div class="popup-progress-bar"></div></div>':''}
+      <div class="popup-buttons">
+        ${msg.btn.map(b=>`<button onclick="cerrarPopup('${id}')">${b}</button>`).join('')}
+      </div>
+    </div>`;
+  document.getElementById('popups-container').appendChild(div);
+  hacerArrastrable(div);
+  virusCount++;
+  document.getElementById('contador').textContent = '⚠️ ВИРУСОВ ОБНАРУЖЕНО: ' + virusCount;
+  lanzarBanana();
+}
+
+function cerrarPopup(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.remove();
+    setTimeout(() => crearPopup(mensajes[Math.floor(Math.random()*mensajes.length)], Math.random()*(window.innerWidth-330), Math.random()*(window.innerHeight-200)), 100);
+    setTimeout(() => crearPopup(mensajes[Math.floor(Math.random()*mensajes.length)], Math.random()*(window.innerWidth-330), Math.random()*(window.innerHeight-200)), 280);
+  }
+}
+
+function hacerArrastrable(el) {
+  const tb = el.querySelector('.popup-titlebar');
+  let drag=false, ox=0, oy=0;
+  tb.addEventListener('mousedown', e=>{drag=true;ox=e.clientX-el.offsetLeft;oy=e.clientY-el.offsetTop;});
+  tb.addEventListener('touchstart', e=>{drag=true;ox=e.touches[0].clientX-el.offsetLeft;oy=e.touches[0].clientY-el.offsetTop;},{passive:true});
+  document.addEventListener('mousemove', e=>{if(drag){el.style.left=(e.clientX-ox)+'px';el.style.top=(e.clientY-oy)+'px';}});
+  document.addEventListener('touchmove', e=>{if(drag){el.style.left=(e.touches[0].clientX-ox)+'px';el.style.top=(e.touches[0].clientY-oy)+'px';}},{passive:true});
+  document.addEventListener('mouseup',()=>drag=false);
+  document.addEventListener('touchend',()=>drag=false);
+}
+
+function lanzarBanana() {
+  const b = document.createElement('div');
+  b.className = 'banana'; b.textContent = '🍌';
+  b.style.left = Math.random()*window.innerWidth+'px';
+  b.style.top = Math.random()*window.innerHeight+'px';
+  b.style.animationDuration = (1+Math.random()*2)+'s';
+  document.body.appendChild(b);
+  setTimeout(()=>b.remove(), 3000);
+}
+
+function mostrarBSOD() {
+  document.getElementById('popups-container').innerHTML = '';
+  hablar({ texto: "your phone is very stupid. goodbye your data. hahaha", lang: "en-US" });
+  const bsod = document.getElementById('bsod');
+  bsod.style.display = 'flex';
+  let p = 0;
+  const iv = setInterval(()=>{
+    p++;
+    document.getElementById('porcentaje').textContent = 'Шифрование: ' + p + '%';
+    if(p>=100) {
+      clearInterval(iv);
+      hablar({ texto: "gato verde hackear tu", lang: "es" });
+    }
+  }, 60);
+}
+
+setInterval(()=>{
+  if(document.querySelectorAll('.popup').length < 10 && document.getElementById('bsod').style.display !== 'flex') {
+    crearPopup(mensajes[Math.floor(Math.random()*mensajes.length)], Math.random()*(window.innerWidth-330), Math.random()*(window.innerHeight-200));
+  }
+}, 5000);
+</script>
+</body>
+</html>
